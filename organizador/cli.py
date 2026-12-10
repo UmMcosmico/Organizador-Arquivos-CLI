@@ -12,6 +12,7 @@ from organizador.core import (
     find_duplicates,
     format_size,
     organize_directory,
+    remove_duplicates,
     undo_last_organization,
 )
 
@@ -48,6 +49,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Escaneia a pasta (e subpastas) em busca de arquivos duplicados via SHA-256.",
     )
     parser.add_argument(
+        "--limpar-duplicados",
+        action="store_true",
+        help="Remove cópias duplicadas mantendo sempre 1 arquivo original por grupo (suporta --dry-run).",
+    )
+    parser.add_argument(
+        "-y",
+        "--sim",
+        action="store_true",
+        help="Confirma automaticamente a remoção ao usar --limpar-duplicados.",
+    )
+    parser.add_argument(
         "--config",
         type=Path,
         default=None,
@@ -75,6 +87,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.desfazer:
             restored = undo_last_organization(target)
             print(f"[OK] Organização desfeita com sucesso: {restored} arquivo(s) restaurado(s).")
+            return 0
+
+        if args.limpar_duplicados:
+            plan = remove_duplicates(target, recursive=True, dry_run=True)
+            if not plan.removed:
+                print(f"[OK] Nenhum arquivo duplicado encontrado para remover em: {target}")
+                return 0
+
+            print(f"Plano de limpeza de duplicados em {target}:\n")
+            for kept in plan.kept:
+                print(f"  [MANTER]  {kept.relative_to(target)}")
+            for rem in plan.removed:
+                print(f"  [REMOVER] {rem.relative_to(target)}")
+
+            print(
+                f"\nTotal a remover: {len(plan.removed)} arquivo(s) "
+                f"({format_size(plan.freed_bytes)} a liberar)"
+            )
+
+            if args.dry_run:
+                print("[SIMULAÇÃO] Nenhum arquivo foi apagado.")
+                return 0
+
+            if not args.sim:
+                answer = input("Confirmar remoção permanente? [s/N]: ").strip().lower()
+                if answer not in ("s", "sim"):
+                    print("[CANCELADO] Nenhum arquivo foi apagado.")
+                    return 0
+
+            result = remove_duplicates(target, recursive=True, dry_run=False)
+            print(
+                f"[OK] {len(result.removed)} arquivo(s) duplicado(s) removido(s) "
+                f"({format_size(result.freed_bytes)} liberados)."
+            )
             return 0
 
         if args.duplicados:

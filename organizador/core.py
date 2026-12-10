@@ -101,6 +101,47 @@ def find_duplicates(target_dir: Path, recursive: bool = True) -> dict[str, list[
     return duplicates
 
 
+@dataclass
+class DuplicateCleanupReport:
+    kept: list[Path] = field(default_factory=list)
+    removed: list[Path] = field(default_factory=list)
+    freed_bytes: int = 0
+    dry_run: bool = False
+
+
+def remove_duplicates(
+    target_dir: Path,
+    *,
+    recursive: bool = True,
+    dry_run: bool = False,
+) -> DuplicateCleanupReport:
+    """Remove cópias duplicadas mantendo sempre o arquivo original (mais antigo) de cada grupo."""
+    target_dir = target_dir.resolve()
+    if not target_dir.exists() or not target_dir.is_dir():
+        raise FileNotFoundError(f"Pasta não encontrada: {target_dir}")
+
+    duplicates = find_duplicates(target_dir, recursive=recursive)
+    report = DuplicateCleanupReport(dry_run=dry_run)
+
+    for group in duplicates.values():
+        ordered = sorted(
+            group,
+            key=lambda p: (p.stat().st_mtime, len(str(p)), str(p)),
+        )
+        original = ordered[0]
+        copies = ordered[1:]
+        report.kept.append(original)
+
+        for copy in copies:
+            size = copy.stat().st_size
+            if not dry_run:
+                copy.unlink()
+            report.removed.append(copy)
+            report.freed_bytes += size
+
+    return report
+
+
 def organize_directory(
     target_dir: Path,
     extension_map: dict[str, str],

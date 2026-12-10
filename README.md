@@ -8,7 +8,7 @@ Ferramenta de linha de comando em **Python puro** (zero dependências externas) 
 - **Organização por data (`--por-data`):** agrupa arquivos em subpastas `AAAA/MM` pela data de modificação.
 - **Modo simulação (`--dry-run`):** mostra exatamente o que será movido antes de alterar qualquer arquivo.
 - **Reversão segura (`--desfazer`):** salva um manifesto `.organizador_historico.json` para desfazer a última execução e limpar pastas vazias.
-- **Detecção de duplicados (`--duplicados`):** compara tamanho + hash **SHA-256** para encontrar arquivos idênticos (mesmo com nomes diferentes) e calcula o espaço recuperável.
+- **Detecção e limpeza de duplicados (`--duplicados` / `--limpar-duplicados`):** compara tamanho + hash **SHA-256** para encontrar arquivos idênticos (mesmo com nomes diferentes), calcula o espaço recuperável e permite remover apenas as cópias mantendo o original com confirmação (e suporte a `--dry-run`).
 - **Proteção contra sobrescrita:** resolve conflitos automaticamente (`relatorio.pdf` → `relatorio (1).pdf`).
 - **Regras personalizáveis (`--config`):** aceita um arquivo JSON com suas próprias categorias e extensões.
 
@@ -36,7 +36,13 @@ python -m organizador ~/Downloads --por-data
 # 5. Encontrar arquivos duplicados (SHA-256)
 python -m organizador ~/Downloads --duplicados
 
-# 6. Usar regras personalizadas via JSON
+# 6. Simular remoção de duplicados (mantém 1 original por grupo)
+python -m organizador ~/Downloads --limpar-duplicados --dry-run
+
+# 7. Remover duplicados de verdade (pede confirmação; use --sim para confirmar direto)
+python -m organizador ~/Downloads --limpar-duplicados
+
+# 8. Usar regras personalizadas via JSON
 python -m organizador ~/Downloads --config regras.json
 ```
 

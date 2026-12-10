@@ -12,6 +12,7 @@ from organizador.core import (
     find_duplicates,
     format_size,
     organize_directory,
+    remove_duplicates,
     undo_last_organization,
 )
 
@@ -105,6 +106,36 @@ class TestOrganizador(unittest.TestCase):
         exit_code = main([str(self.base), "--dry-run"])
         self.assertEqual(exit_code, 0)
         self.assertTrue((self.base / "musica.mp3").exists())
+
+    def test_remove_duplicates_keeps_original(self) -> None:
+        original = self.base / "doc.txt"
+        copia = self.base / "doc_copia.txt"
+        unico = self.base / "unico.txt"
+        original.write_text("mesmo-conteudo", encoding="utf-8")
+        copia.write_text("mesmo-conteudo", encoding="utf-8")
+        unico.write_text("outro", encoding="utf-8")
+
+        # Dry run não remove nada
+        plan = remove_duplicates(self.base, dry_run=True)
+        self.assertEqual(len(plan.removed), 1)
+        self.assertTrue(original.exists() and copia.exists())
+
+        # Remoção real mantém 1 original e apaga apenas a cópia
+        result = remove_duplicates(self.base, dry_run=False)
+        self.assertEqual(len(result.removed), 1)
+        self.assertEqual(len(result.kept), 1)
+        self.assertTrue(result.kept[0].exists())
+        self.assertFalse(result.removed[0].exists())
+        self.assertTrue(unico.exists())
+
+    def test_cli_remove_duplicates_with_sim_flag(self) -> None:
+        (self.base / "a.bin").write_bytes(b"123456")
+        (self.base / "b.bin").write_bytes(b"123456")
+
+        exit_code = main([str(self.base), "--limpar-duplicados", "--sim"])
+        self.assertEqual(exit_code, 0)
+        remaining = list(self.base.glob("*.bin"))
+        self.assertEqual(len(remaining), 1)
 
     def test_format_size(self) -> None:
         self.assertEqual(format_size(512), "512 B")
